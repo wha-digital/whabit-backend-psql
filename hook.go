@@ -58,20 +58,22 @@ func (h *TracingHook) getOperationName(query string) string {
 func (h *TracingHook) Before(ctx context.Context, query string, args ...interface{}) (context.Context, error) {
 	if ctx != nil {
 		span := opentracing.SpanFromContext(ctx)
-		span, ctx = opentracing.StartSpanFromContext(ctx, "database", opentracing.ChildOf(span.Context()))
-		span.SetTag("operation", h.getOperationName(query))
-		span.LogFields(
-			otlog.String("statement", query),
-		)
-
-		if args != nil && len(args) > 0 {
-			var argsString = []string{}
-			for index, arg := range args {
-				argsString = append(argsString, fmt.Sprintf(`$$%s:%s`, cast.ToString(index+1), cast.ToString(arg)))
-			}
+		if span != nil {
+			span, ctx = opentracing.StartSpanFromContext(ctx, "database", opentracing.ChildOf(span.Context()))
+			span.SetTag("operation", h.getOperationName(query))
 			span.LogFields(
-				otlog.String("args", strings.Join(argsString, ",")),
+				otlog.String("statement", query),
 			)
+
+			if args != nil && len(args) > 0 {
+				var argsString = []string{}
+				for index, arg := range args {
+					argsString = append(argsString, fmt.Sprintf(`$$%s:%s`, cast.ToString(index+1), cast.ToString(arg)))
+				}
+				span.LogFields(
+					otlog.String("args", strings.Join(argsString, ",")),
+				)
+			}
 		}
 	}
 	return ctx, nil
@@ -81,9 +83,11 @@ func (h *TracingHook) Before(ctx context.Context, query string, args ...interfac
 func (h *TracingHook) After(ctx context.Context, query string, args ...interface{}) (context.Context, error) {
 	if ctx != nil {
 		span := opentracing.SpanFromContext(ctx)
-		defer span.Finish()
+		if span != nil {
+			defer span.Finish()
 
-		span.SetTag("error", false)
+			span.SetTag("error", false)
+		}
 	}
 	return ctx, nil
 }
@@ -92,12 +96,14 @@ func (h *TracingHook) After(ctx context.Context, query string, args ...interface
 func (h *TracingHook) OnError(ctx context.Context, err error, query string, args ...interface{}) error {
 	if ctx != nil {
 		span := opentracing.SpanFromContext(ctx)
-		defer span.Finish()
+		if span != nil {
+			defer span.Finish()
 
-		span.SetTag("error", true)
-		span.LogFields(
-			otlog.Message(err.Error()),
-		)
+			span.SetTag("error", true)
+			span.LogFields(
+				otlog.Message(err.Error()),
+			)
+		}
 	}
 
 	return err
