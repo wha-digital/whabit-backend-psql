@@ -3,7 +3,7 @@ package psql
 import (
 	"database/sql"
 
-	"github.com/jmoiron/sqlx"
+	"github.com/BlackMocca/sqlx"
 	pg "github.com/lib/pq"
 	"github.com/opentracing/opentracing-go"
 	"github.com/qustavo/sqlhooks/v2"
