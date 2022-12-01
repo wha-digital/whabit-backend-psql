@@ -34,19 +34,22 @@ func NewPsqlConnection(connectionStr string) (*Client, error) {
 	}, nil
 }
 
-func NewPsqlWithTracingConnection(connectionStr string, tracing opentracing.Tracer) (*Client, error) {
+func NewPsqlWithTracingConnection(connectionStr string, tracing opentracing.Tracer) (client *Client, err error) {
 	addr, err := pg.ParseURL(connectionStr)
 	if err != nil {
 		return nil, err
 	}
 
-	sql.Register(opentracing_driver, sqlhooks.Wrap(&pg.Driver{}, NewTracingHook(tracing)))
+	if !isRegisterOTPG {
+		sql.Register(opentracing_driver, sqlhooks.Wrap(&pg.Driver{}, NewTracingHook(tracing)))
+	}
 
 	db, err := sqlx.Connect(opentracing_driver, addr)
 	if err != nil {
 		return nil, err
 	}
 
+	isRegisterOTPG = true
 	return &Client{
 		db:            db,
 		connectionURI: connectionStr,
