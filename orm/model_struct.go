@@ -16,7 +16,7 @@ type modelStruct struct {
 	modelSlice       reflect.Value // value reflect.Value( []*models.User)
 	pkM              *sync.Map     // map สำหรับทำ duplicate PK
 	pkFields         []string
-	refFields        []string // binding modelMain -> modelRef
+	refFields        []string // binding modelRef -> main
 	isReferenceModel bool
 }
 
@@ -43,7 +43,7 @@ func newMainModelStruct(model interface{}) modelStruct {
 
 	return ms
 }
-func newRefModelStruct(model interface{}, fieldName string) modelStruct {
+func newRefModelStruct(model interface{}, fieldName string, refFields []string) modelStruct {
 	var modelType = reflect.TypeOf(model)
 	var ptrs = getEmptySlice(modelType)
 	ms := modelStruct{
@@ -54,6 +54,7 @@ func newRefModelStruct(model interface{}, fieldName string) modelStruct {
 		modelSlice:       ptrs,
 		pkM:              new(sync.Map),
 		isReferenceModel: true,
+		refFields:        refFields,
 	}
 
 	return ms

@@ -2,7 +2,6 @@ package orm_test
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/ioutil"
 	"testing"
 
@@ -44,6 +43,14 @@ type Topping struct {
 	OrderId   *uuid.UUID `json:"order_id" db:"order_id" type:"uuid"`
 }
 
+func (t Order) String() string {
+	bu, _ := json.Marshal(t)
+	return string(bu)
+}
+func (t Batter) String() string {
+	bu, _ := json.Marshal(t)
+	return string(bu)
+}
 func (t Topping) String() string {
 	bu, _ := json.Marshal(t)
 	return string(bu)
@@ -75,55 +82,55 @@ func TestMapper(t *testing.T) {
 		return mapper.GetData().([]*Order)
 	}
 
-	// t.Run("success_with_order_struct_only", func(t *testing.T) {
-	// 	orders := getData(t, "../testdata/orders.json")
-	// 	db, dbmock, err := sqlmock.New()
-	// 	if err != nil {
-	// 		t.Fatalf("an error '%s' was not expected when opening a stub database connection", err)
-	// 	}
+	t.Run("success_with_order_struct_only", func(t *testing.T) {
+		orders := getData(t, "../testdata/orders.json")
+		db, dbmock, err := sqlmock.New()
+		if err != nil {
+			t.Fatalf("an error '%s' was not expected when opening a stub database connection", err)
+		}
 
-	// 	sqlxDB := sqlx.NewDb(db, "sqlmock")
-	// 	defer db.Close()
+		sqlxDB := sqlx.NewDb(db, "sqlmock")
+		defer db.Close()
 
-	// 	client := new(psql.Client)
-	// 	client.SetDB(sqlxDB)
+		client := new(psql.Client)
+		client.SetDB(sqlxDB)
 
-	// 	rows := sqlmock.NewRows([]string{
-	// 		"orders.id", "orders.type", "orders.name", "orders.ppu", "orders.status", "orders.enable", "orders.order_date", "orders.created_at",
-	// 	})
+		rows := sqlmock.NewRows([]string{
+			"orders.id", "orders.type", "orders.name", "orders.ppu", "orders.status", "orders.enable", "orders.order_date", "orders.created_at",
+		})
 
-	// 	for _, order := range orders {
-	// 		rows.AddRow(
-	// 			order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, order.OrderDate.String(), order.CreatedAt.String(),
-	// 		)
-	// 	}
+		for _, order := range orders {
+			rows.AddRow(
+				order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, order.OrderDate.String(), order.CreatedAt.String(),
+			)
+		}
 
-	// 	sql := `SELECT (.+) orders`
-	// 	dbmock.ExpectQuery(sql).WillReturnRows(rows)
+		sql := `SELECT (.+) orders`
+		dbmock.ExpectQuery(sql).WillReturnRows(rows)
 
-	// 	epOrders := runQuery(t, client, sql)
-	// 	assert.Equal(t, len(epOrders), len(orders))
+		epOrders := runQuery(t, client, sql)
+		assert.Equal(t, len(epOrders), len(orders))
 
-	// 	for index := range epOrders {
-	// 		assert.Equal(t, epOrders[index].ID, orders[index].ID)
-	// 		assert.Equal(t, epOrders[index].Name, orders[index].Name)
-	// 		assert.Equal(t, epOrders[index].Ppu, orders[index].Ppu)
-	// 		assert.Equal(t, epOrders[index].Status, orders[index].Status)
-	// 		assert.Equal(t, epOrders[index].Type, orders[index].Type)
-	// 		assert.Equal(t, epOrders[index].Enable, orders[index].Enable)
-	// 		assert.Equal(t, epOrders[index].CreatedAt.String(), orders[index].CreatedAt.String())
-	// 		assert.Equal(t, epOrders[index].OrderDate.String(), orders[index].OrderDate.String())
+		for index := range epOrders {
+			assert.Equal(t, epOrders[index].ID, orders[index].ID)
+			assert.Equal(t, epOrders[index].Name, orders[index].Name)
+			assert.Equal(t, epOrders[index].Ppu, orders[index].Ppu)
+			assert.Equal(t, epOrders[index].Status, orders[index].Status)
+			assert.Equal(t, epOrders[index].Type, orders[index].Type)
+			assert.Equal(t, epOrders[index].Enable, orders[index].Enable)
+			assert.Equal(t, epOrders[index].CreatedAt.String(), orders[index].CreatedAt.String())
+			assert.Equal(t, epOrders[index].OrderDate.String(), orders[index].OrderDate.String())
 
-	// 		assert.NotNil(t, epOrders[index].ID)
-	// 		assert.NotZero(t, epOrders[index].Name)
-	// 		assert.NotZero(t, epOrders[index].Ppu)
-	// 		assert.NotZero(t, epOrders[index].Status)
-	// 		assert.NotZero(t, epOrders[index].Type)
-	// 		assert.NotZero(t, epOrders[index].Enable)
-	// 		assert.NotNil(t, epOrders[index].CreatedAt.String())
-	// 		assert.NotNil(t, epOrders[index].OrderDate.String())
-	// 	}
-	// })
+			assert.NotNil(t, epOrders[index].ID)
+			assert.NotZero(t, epOrders[index].Name)
+			assert.NotZero(t, epOrders[index].Ppu)
+			assert.NotZero(t, epOrders[index].Status)
+			assert.NotZero(t, epOrders[index].Type)
+			assert.NotZero(t, epOrders[index].Enable)
+			assert.NotNil(t, epOrders[index].CreatedAt.String())
+			assert.NotNil(t, epOrders[index].OrderDate.String())
+		}
+	})
 
 	t.Run("success_with_order_left_join_topping", func(t *testing.T) {
 		orders := getData(t, "../testdata/orders.json")
@@ -165,7 +172,6 @@ func TestMapper(t *testing.T) {
 		assert.Equal(t, len(epOrders), len(orders))
 
 		for index := range epOrders {
-			fmt.Println(epOrders[index].ID)
 			assert.Equal(t, epOrders[index].ID.String(), orders[index].ID.String())
 			assert.Equal(t, epOrders[index].Name, orders[index].Name)
 			assert.Equal(t, epOrders[index].Ppu, orders[index].Ppu)
@@ -187,8 +193,6 @@ func TestMapper(t *testing.T) {
 			case 2:
 				assert.Len(t, epOrders[index].Toppings, 0)
 			default:
-				fmt.Println(epOrders[index].Toppings)
-				fmt.Println(orders[index].Toppings)
 				assert.Greater(t, len(epOrders[index].Toppings), 0)
 				assert.Equal(t, len(epOrders[index].Toppings), len(orders[index].Toppings))
 				for toppingIndex := range orders[index].Toppings {

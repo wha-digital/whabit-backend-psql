@@ -50,12 +50,13 @@ func (elem uid) TypeName() string {
 }
 
 func (elem uid) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
-	if v, ok := val.(uuid.UUID); ok {
-		return v.String()
+	if _, ok := val.(uuid.UUID); ok {
+		return val.(uuid.UUID).String()
 	}
+
 	return val.(*uuid.UUID).String()
 }
 
@@ -88,7 +89,7 @@ func (elem zerouid) TypeName() string {
 }
 
 func (elem zerouid) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
 	return val.(models.ZeroUUID).String()
@@ -294,7 +295,7 @@ func (elem timestamp) TypeName() string {
 }
 
 func (elem timestamp) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
 	if v, ok := val.(*helperModel.Timestamp); ok {
@@ -343,7 +344,7 @@ func (elem date) TypeName() string {
 }
 
 func (elem date) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
 	if v, ok := val.(*helperModel.Date); ok {
@@ -392,7 +393,7 @@ func (elem zeroString) TypeName() string {
 }
 
 func (elem zeroString) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
 	return val.(zero.String).ValueOrZero()
@@ -429,7 +430,7 @@ func (elem zeroInt) TypeName() string {
 }
 
 func (elem zeroInt) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
 	return cast.ToString(val.(zero.Int).ValueOrZero())
@@ -469,7 +470,7 @@ func (elem zeroFloat) TypeName() string {
 }
 
 func (elem zeroFloat) RegisterPkId(val interface{}) string {
-	if val == nil {
+	if val == nil || reflect.ValueOf(val).IsNil() || reflect.ValueOf(val).IsZero() {
 		return ""
 	}
 	return cast.ToString(val.(zero.Float).ValueOrZero())

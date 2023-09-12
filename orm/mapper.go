@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
-	"sync"
 
 	"github.com/BlackMocca/sqlx"
 	"github.com/fatih/structs"
@@ -54,7 +53,13 @@ func newMapper(mainModel interface{}) (Mapper, error) {
 				return mapper, err
 			}
 
-			mapper.modelStructs = append(mapper.modelStructs, newRefModelStruct(elem.Interface(), field))
+			if tagVal := getTagValue(faithModel, field, TAG_FK); tagVal != "" {
+				fk := newForeignKeyFromTag(tagVal)
+				if err := fk.Validate(); err != nil {
+					return mapper, err
+				}
+				mapper.modelStructs = append(mapper.modelStructs, newRefModelStruct(elem.Interface(), field, fk.fkField2))
+			}
 		}
 	}
 
@@ -144,7 +149,7 @@ func Orm(model interface{}, rows *sqlx.Rows) (Mapper, error) {
 						}
 					}()
 
-					slice, err := fillValueList(ms.pkM, ms.modelSlice, ms.model, columns, values)
+					slice, err := fillValueList(ms, columns, values)
 					if err != nil {
 						return err
 					}
@@ -213,13 +218,15 @@ func GetSelector(models interface{}) string {
 	return strings.Join(selectors, ",")
 }
 
-func fillValueList(pkM *sync.Map, slice reflect.Value, model interface{}, columns []*sql.ColumnType, values []interface{}) (reflect.Value, error) {
+func fillValueList(ms *modelStruct, columns []*sql.ColumnType, values []interface{}) (reflect.Value, error) {
+	slice := ms.modelSlice
+	model := ms.model
 	ptr := copy(reflect.ValueOf(model)).Interface()
 	if err := fillValue(ptr, columns, values); err != nil {
 		return slice, err
 	}
 	reflectValPtr := reflect.ValueOf(ptr)
-	exists, err := isDuplicateByPK(pkM, slice, reflectValPtr)
+	exists, err := isDuplicateByPK(ms, slice, reflectValPtr)
 	if err != nil {
 		return slice, err
 	}
@@ -229,25 +236,42 @@ func fillValueList(pkM *sync.Map, slice reflect.Value, model interface{}, column
 	return slice, nil
 }
 
-func isDuplicateByPK(pkM *sync.Map, slice reflect.Value, ptr reflect.Value) (bool, error) {
+func isDuplicateByPK(ms *modelStruct, slice reflect.Value, ptr reflect.Value) (bool, error) {
+	pkM := ms.pkM
 	faith := structs.New(ptr.Interface())
-	pkFields, _ := getFieldMetaData(faith)
+	var storePK = func(elemFaith *structs.Struct, fields []string) (bool, error) {
+		pkId, err := getIds(elemFaith, fields)
+		if err != nil {
+			return false, err
+		}
+		if pkId == "" || pkId == "0" || pkId == "false" {
+			return true, nil
+		}
+		if _, ok := pkM.Load(pkId); ok {
+			return true, nil
+		}
+		pkM.Store(pkId, slice.Len()-1)
 
-	newElemFaith := structs.New(ptr.Interface())
+		return false, nil
+	}
 
-	pkId, err := getIds(newElemFaith, pkFields)
-	if err != nil {
-		return false, err
+	var allFields = []string{}
+	var elemFaith *structs.Struct
+	switch ms.IsMainModel() {
+	case true:
+		/* for main model */
+		allFields, _ = getFieldMetaData(faith)
+		elemFaith = structs.New(ptr.Interface())
+	default:
+		/* for reference model */
+		allFields, _ = getFieldMetaData(faith)
+		elemFaith = structs.New(ptr.Interface())
+		if len(ms.refFields) > 0 {
+			allFields = append(allFields, ms.refFields...)
+		}
 	}
-	if pkId == "" || pkId == "0" || pkId == "false" {
-		return true, nil
-	}
-	if _, ok := pkM.Load(pkId); ok {
-		return true, nil
-	}
-	pkM.Store(pkId, slice.Len()-1)
 
-	return false, nil
+	return storePK(elemFaith, allFields)
 }
 
 func bindReference(mainElem reflect.Value, mainRefFieldNames []string, allModels []modelStruct) error {
