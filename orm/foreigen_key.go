@@ -2,17 +2,9 @@ package orm
 
 import "strings"
 
-type relationType string
-
-const (
-	relationMany = "many"
-	relationOne  = "one"
-)
-
 type foreignKey struct {
-	// relationType relationType
-	fkField1 []string `json:"fk_field1"`
-	fkField2 []string `json:"fk_field2"`
+	fkField1 []string
+	fkField2 []string
 }
 
 func newForeignKeyFromTag(tag string) foreignKey {

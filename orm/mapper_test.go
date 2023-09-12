@@ -87,7 +87,7 @@ func TestMapper(t *testing.T) {
 			t.Error(err)
 		}
 		defer rows.Close()
-		mapper, err := orm.Orm(new(Order), rows)
+		mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption())
 		if err != nil {
 			t.Error(err)
 		}

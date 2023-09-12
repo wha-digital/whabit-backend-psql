@@ -100,7 +100,7 @@ func recovery() error {
 	return nil
 }
 
-func Orm(model interface{}, rows *sqlx.Rows) (Mapper, error) {
+func Orm(model interface{}, rows *sqlx.Rows, options *MapperOption) (Mapper, error) {
 	if err := validateModel(model); err != nil {
 		return Mapper{}, err
 	}
