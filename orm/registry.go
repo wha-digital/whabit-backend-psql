@@ -99,13 +99,17 @@ func (elem zerouid) Bind(field *structs.Field, val interface{}) error {
 	if val != nil {
 		parseVal, err := models.NewZeroUUIDFromstring(cast.ToString(val))
 		if err == nil {
-			field.Set(&parseVal)
+			return field.Set(parseVal)
 		}
 	}
 	return nil
 }
 
 func (elem zerouid) Equal(x interface{}, y interface{}) bool {
+	if x == nil || y == nil {
+		return false
+	}
+
 	if reflect.TypeOf(x).String() == "models.ZeroUUID" && reflect.TypeOf(y).String() == "models.ZeroUUID" {
 		if x.(models.ZeroUUID) == (models.ZeroUUID{}) || y.(models.ZeroUUID) == (models.ZeroUUID{}) {
 			return false

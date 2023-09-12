@@ -7,6 +7,10 @@
         "status": 1,
         "enable": true,
         "order_date": "2023-06-01",
+        "chef": {
+            "id": "7971c074-210f-46f3-a2d3-8db5a2916272",
+            "name": "Kintara"
+        },
         "batters": [
             {
                 "id": "1001",
@@ -71,6 +75,10 @@
                 "type": "Regular"
             }
         ],
+        "chef": {
+            "id": "65c7dd37-89fd-4f8c-aedb-1d86e8f072b5",
+            "name": "Factory"
+        },
         "toppings": [
             {
                 "id": 5001,
@@ -103,6 +111,7 @@
         "status": 1,
         "enable": true,
         "order_date": "2023-06-01",
+        "chef": null,
         "batters": [
             {
                 "id": "1001",
