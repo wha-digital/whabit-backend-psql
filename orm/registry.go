@@ -315,7 +315,7 @@ func (elem timestamp) Bind(field *structs.Field, val interface{}) error {
 	if val != nil {
 		switch reflect.TypeOf(val).String() {
 		case "time.Time":
-			timestamp := models.NewTimestampFromTime(val.(time.Time))
+			timestamp := helperModel.Timestamp(val.(time.Time))
 			field.Set(&timestamp)
 		case "string":
 			timestamp := models.NewTimestampFromString(cast.ToString(val))
@@ -364,7 +364,7 @@ func (elem date) Bind(field *structs.Field, val interface{}) error {
 	if val != nil {
 		switch reflect.TypeOf(val).String() {
 		case "time.Time":
-			dt := models.NewDateFromTime(val.(time.Time))
+			dt := helperModel.Date(val.(time.Time))
 			field.Set(&dt)
 		case "string":
 			dt := models.NewDateFromString(cast.ToString(val))

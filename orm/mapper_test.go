@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io/ioutil"
 	"testing"
+	"time"
 
 	helperModel "git.innovasive.co.th/backend/models"
 	"git.innovasive.co.th/backend/psql"
@@ -136,7 +137,7 @@ func TestMapper(t *testing.T) {
 
 		for _, order := range orders {
 			rows.AddRow(
-				order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, order.OrderDate.String(), order.CreatedAt.String(),
+				order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, time.Time(*order.OrderDate), order.CreatedAt.ToTime(),
 			)
 		}
 
