@@ -123,12 +123,14 @@ func getStructFields(faith *structs.Struct) *sync.Map {
 
 func setFieldFromType(field *structs.Field, data interface{}) error {
 	var tag = field.Tag(TAG_TYPE)
-	registry, ok := GlobalRegistry[tag]
-	if !ok {
-		return fmt.Errorf("error: %s %s", tag, ErrRegistryNotFound.Error())
-	}
-	if err := registry.Bind(field, data); err != nil {
-		return err
+	if tag != "" && tag != "-" {
+		registry, ok := GlobalRegistry[tag]
+		if !ok {
+			return fmt.Errorf("error: %s %s", tag, ErrRegistryNotFound.Error())
+		}
+		if err := registry.Bind(field, data); err != nil {
+			return err
+		}
 	}
 
 	return nil
