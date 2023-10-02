@@ -85,7 +85,7 @@ func recovery() error {
 	return nil
 }
 
-func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, error) {
+func orm(ctx context.Context, model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, error) {
 	if err := validateModel(model); err != nil {
 		return Mapper{}, err
 	}
@@ -123,7 +123,7 @@ func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, erro
 			paginateTotal = cast.ToInt(values[paginateColumnIndex])
 		}
 
-		var group, _ = errgroup.WithContext(context.Background())
+		var group, _ = errgroup.WithContext(ctx)
 		var fillData = func(ms *modelStruct) {
 			group.Go(func() error {
 				defer func() {
@@ -165,7 +165,7 @@ func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, erro
 	/* orm relation with pkMainModel Id */
 	if len(mapper.modelStructs) > 1 {
 		mainModel := modelStructs(mapper.modelStructs).GetMainModel()
-		var bind = func(group *errgroup.Group, elem reflect.Value, refFields []string, allmodels []modelStruct) {
+		var bind = func(ctx context.Context, group *errgroup.Group, elem reflect.Value, refFields []string, allmodels []modelStruct) {
 			group.Go(func() error {
 				defer func() {
 					if panicErr := recovery(); panicErr != nil {
@@ -173,35 +173,45 @@ func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, erro
 					}
 				}()
 
-				return bindReference(elem, refFields, allmodels)
+				return bindReference(ctx, elem, refFields, allmodels)
 			})
 		}
 		/* orm sub component */
 		if refIndexes := modelStructs(mapper.modelStructs).GetListReferenceModelIndex(); len(refIndexes) > 0 {
+			var refGroup, ctx = errgroup.WithContext(ctx)
 			for _, refIndex := range refIndexes {
-				var group, _ = errgroup.WithContext(context.Background())
 				refModel := mapper.modelStructs[refIndex]
 				if refModel.modelSlice.Len() == 0 || len(refModel.subRefModel) == 0 {
 					continue
 				}
-				subMainModel := modelStructs(refModel.subRefModel).GetMainModel()
-				subMainModel.modelSlice = refModel.modelSlice
+				func(ctx context.Context, refModel modelStruct, refIndex int) {
+					refGroup.Go(func() error {
+						var group, subGroupCtx = errgroup.WithContext(ctx)
+						subMainModel := modelStructs(refModel.subRefModel).GetMainModel()
+						subMainModel.modelSlice = refModel.modelSlice
 
-				for index := 0; index < subMainModel.modelSlice.Len(); index++ {
-					bind(group, subMainModel.modelSlice.Index(index), subMainModel.refFields, refModel.subRefModel)
-				}
-				if err := group.Wait(); err != nil {
-					return mapper, err
-				}
+						for index := 0; index < subMainModel.modelSlice.Len(); index++ {
+							bind(subGroupCtx, group, subMainModel.modelSlice.Index(index), subMainModel.refFields, refModel.subRefModel)
+						}
+						if err := group.Wait(); err != nil {
+							return err
+						}
 
-				mapper.modelStructs[refIndex].modelSlice = subMainModel.modelSlice
+						mapper.modelStructs[refIndex].modelSlice = subMainModel.modelSlice
+
+						return nil
+					})
+				}(ctx, refModel, refIndex)
+			}
+			if err := refGroup.Wait(); err != nil {
+				return mapper, err
 			}
 		}
 
 		if mainModel.modelSlice.Len() > 0 && len(mainModel.refFields) > 0 {
-			var group, _ = errgroup.WithContext(context.Background())
+			var group, ctx = errgroup.WithContext(ctx)
 			for index := 0; index < mainModel.modelSlice.Len(); index++ {
-				bind(group, mainModel.modelSlice.Index(index), mainModel.refFields, mapper.modelStructs)
+				bind(ctx, group, mainModel.modelSlice.Index(index), mainModel.refFields, mapper.modelStructs)
 			}
 			if err := group.Wait(); err != nil {
 				return mapper, err
@@ -212,6 +222,14 @@ func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, erro
 	mapper.rowCount = rowCount
 	mapper.paginateTotal = paginateTotal
 	return mapper, nil
+}
+
+func OrmContext(ctx context.Context, model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, error) {
+	return orm(ctx, model, rows, options)
+}
+
+func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, error) {
+	return orm(context.Background(), model, rows, options)
 }
 
 func GetSelector(models interface{}) string {
@@ -293,10 +311,10 @@ func isDuplicateByPK(ms *modelStruct, slice reflect.Value, ptr reflect.Value) (b
 	return storePK(elemFaith, allFields)
 }
 
-func bindReference(mainElem reflect.Value, mainRefFieldNames []string, allModels []modelStruct) error {
+func bindReference(ctx context.Context, mainElem reflect.Value, mainRefFieldNames []string, allModels []modelStruct) error {
 	faith := structs.New(mainElem.Interface())
 	if len(mainRefFieldNames) > 0 {
-		var group, _ = errgroup.WithContext(context.Background())
+		var group, _ = errgroup.WithContext(ctx)
 		for _, refField := range mainRefFieldNames {
 			func(mainElem reflect.Value, refField string, mainRefFieldNames []string, allModels []modelStruct) {
 				group.Go(func() (err error) {
