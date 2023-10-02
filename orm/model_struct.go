@@ -18,6 +18,7 @@ type modelStruct struct {
 	pkFields         []string
 	refFields        []string // binding modelRef -> main
 	isReferenceModel bool
+	subRefModel      []modelStruct
 }
 
 type modelStructs []modelStruct
@@ -55,9 +56,58 @@ func newRefModelStruct(model interface{}, fieldName string, refFields []string) 
 		pkM:              new(sync.Map),
 		isReferenceModel: true,
 		refFields:        refFields,
+		subRefModel:      make([]modelStruct, 0),
 	}
 
 	return ms
+}
+
+func newModelStruct(model interface{}) ([]modelStruct, error) {
+	if err := validateModel(model); err != nil {
+		return nil, err
+	}
+	faithModel := structs.New(model)
+	_, fkFields := getFieldMetaData(faithModel)
+	mainModelStruct := newMainModelStruct(model)
+
+	var ms = make([]modelStruct, 0)
+	ms = append(ms, mainModelStruct)
+
+	/* add fk model */
+	if len(fkFields) > 0 {
+		for _, field := range fkFields {
+			val, err := getFieldValue(faithModel, field)
+			if err != nil {
+				return nil, err
+			}
+			var elem reflect.Value
+
+			if reflect.ValueOf(val).Kind() == reflect.Ptr {
+				/* pointer Object */
+				types := reflect.ValueOf(val).Type()
+				elem = reflect.New(types.Elem())
+			} else {
+				/* slice */
+				elemType := reflect.TypeOf(val).Elem()
+				elem = reflect.New(elemType.Elem())
+			}
+
+			if err := validateModel(elem.Interface()); err != nil {
+				return nil, err
+			}
+
+			if tagVal := getTagValue(faithModel, field, TAG_FK); tagVal != "" {
+				fk := newForeignKeyFromTag(tagVal)
+				if err := fk.Validate(); err != nil {
+					return nil, err
+				}
+
+				ms = append(ms, newRefModelStruct(elem.Interface(), field, fk.fkField2))
+			}
+		}
+	}
+
+	return ms, nil
 }
 
 func (m modelStruct) IsZero() bool {
@@ -75,6 +125,16 @@ func (m modelStructs) GetMainModel() modelStruct {
 		}
 	}
 	return modelStruct{}
+}
+
+func (m modelStructs) GetListReferenceModelIndex() []int {
+	var ms = make([]int, 0)
+	for index := range m {
+		if !m[index].IsMainModel() {
+			ms = append(ms, index)
+		}
+	}
+	return ms
 }
 
 func (m modelStructs) GetRefModelByFieldName(fieldName string) modelStruct {

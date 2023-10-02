@@ -21,48 +21,32 @@ type Mapper struct {
 }
 
 func newMapper(mainModel interface{}) (Mapper, error) {
-	faithModel := structs.New(mainModel)
 	mapper := Mapper{
 		modelStructs: make([]modelStruct, 0),
 	}
-
-	_, fkFields := getFieldMetaData(faithModel)
-	/* add pk model */
-	mapper.modelStructs = append(mapper.modelStructs, newMainModelStruct(mainModel))
-
-	/* add fk model */
-	if len(fkFields) > 0 {
-		for _, field := range fkFields {
-			val, err := getFieldValue(faithModel, field)
+	ms, err := newModelStruct(mainModel)
+	if err != nil {
+		return mapper, err
+	}
+	if len(ms) > 0 {
+		for index := range ms {
+			if ms[index].IsMainModel() {
+				continue
+			}
+			subModels, err := newModelStruct(ms[index].model)
 			if err != nil {
 				return mapper, err
 			}
-			var elem reflect.Value
-
-			if reflect.ValueOf(val).Kind() == reflect.Ptr {
-				/* pointer Object */
-				types := reflect.ValueOf(val).Type()
-				elem = reflect.New(types.Elem())
-			} else {
-				/* slice */
-				elemType := reflect.TypeOf(val).Elem()
-				elem = reflect.New(elemType.Elem())
-			}
-
-			if err := validateModel(elem.Interface()); err != nil {
-				return mapper, err
-			}
-
-			if tagVal := getTagValue(faithModel, field, TAG_FK); tagVal != "" {
-				fk := newForeignKeyFromTag(tagVal)
-				if err := fk.Validate(); err != nil {
-					return mapper, err
+			if len(subModels) > 1 {
+				for subIndex := range subModels {
+					subModels[subIndex].isReferenceModel = false
 				}
-				mapper.modelStructs = append(mapper.modelStructs, newRefModelStruct(elem.Interface(), field, fk.fkField2))
+				ms[index].subRefModel = subModels
 			}
 		}
 	}
 
+	mapper.modelStructs = ms
 	return mapper, nil
 }
 
@@ -89,6 +73,7 @@ func validateModel(model interface{}) error {
 
 	return nil
 }
+
 func recovery() error {
 	if r := recover(); r != nil {
 		if v, ok := r.(error); ok {
@@ -100,7 +85,7 @@ func recovery() error {
 	return nil
 }
 
-func Orm(model interface{}, rows *sqlx.Rows, options *MapperOption) (Mapper, error) {
+func Orm(model interface{}, rows *sqlx.Rows, options MapperOption) (Mapper, error) {
 	if err := validateModel(model); err != nil {
 		return Mapper{}, err
 	}
@@ -139,25 +124,37 @@ func Orm(model interface{}, rows *sqlx.Rows, options *MapperOption) (Mapper, err
 		}
 
 		var group, _ = errgroup.WithContext(context.Background())
-		group.SetLimit(len(mapper.modelStructs))
-		for index := range mapper.modelStructs {
-			func(ms *modelStruct) {
-				group.TryGo(func() error {
-					defer func() {
-						if panicErr := recovery(); panicErr != nil {
-							err = panicErr
-						}
-					}()
-
-					slice, err := fillValueList(ms, columns, values)
-					if err != nil {
-						return err
+		var fillData = func(ms *modelStruct) {
+			group.Go(func() error {
+				defer func() {
+					if panicErr := recovery(); panicErr != nil {
+						err = panicErr
 					}
-					ms.modelSlice = slice
+				}()
 
-					return nil
-				})
-			}(&mapper.modelStructs[index])
+				slice, err := fillValueList(ms, columns, values)
+				if err != nil {
+					return err
+				}
+				ms.modelSlice = slice
+
+				return nil
+			})
+		}
+		for index := range mapper.modelStructs {
+			if mapper.modelStructs[index].IsMainModel() {
+				fillData(&mapper.modelStructs[index])
+				continue
+			}
+			/* root reference model */
+			fillData(&mapper.modelStructs[index])
+			if len(mapper.modelStructs[index].subRefModel) > 0 {
+				for subModelIndex := range mapper.modelStructs[index].subRefModel {
+					if mapper.modelStructs[index].name != mapper.modelStructs[index].subRefModel[subModelIndex].name {
+						fillData(&mapper.modelStructs[index].subRefModel[subModelIndex])
+					}
+				}
+			}
 		}
 
 		if err := group.Wait(); err != nil {
@@ -168,21 +165,43 @@ func Orm(model interface{}, rows *sqlx.Rows, options *MapperOption) (Mapper, err
 	/* orm relation with pkMainModel Id */
 	if len(mapper.modelStructs) > 1 {
 		mainModel := modelStructs(mapper.modelStructs).GetMainModel()
+		var bind = func(group *errgroup.Group, elem reflect.Value, refFields []string, allmodels []modelStruct) {
+			group.Go(func() error {
+				defer func() {
+					if panicErr := recovery(); panicErr != nil {
+						err = panicErr
+					}
+				}()
+
+				return bindReference(elem, refFields, allmodels)
+			})
+		}
+		/* orm sub component */
+		if refIndexes := modelStructs(mapper.modelStructs).GetListReferenceModelIndex(); len(refIndexes) > 0 {
+			for _, refIndex := range refIndexes {
+				var group, _ = errgroup.WithContext(context.Background())
+				refModel := mapper.modelStructs[refIndex]
+				if refModel.modelSlice.Len() == 0 || len(refModel.subRefModel) == 0 {
+					continue
+				}
+				subMainModel := modelStructs(refModel.subRefModel).GetMainModel()
+				subMainModel.modelSlice = refModel.modelSlice
+
+				for index := 0; index < subMainModel.modelSlice.Len(); index++ {
+					bind(group, subMainModel.modelSlice.Index(index), subMainModel.refFields, refModel.subRefModel)
+				}
+				if err := group.Wait(); err != nil {
+					return mapper, err
+				}
+
+				mapper.modelStructs[refIndex].modelSlice = subMainModel.modelSlice
+			}
+		}
+
 		if mainModel.modelSlice.Len() > 0 && len(mainModel.refFields) > 0 {
 			var group, _ = errgroup.WithContext(context.Background())
 			for index := 0; index < mainModel.modelSlice.Len(); index++ {
-				func(elem reflect.Value, refFields []string) {
-					group.Go(func() error {
-						defer func() {
-							if panicErr := recovery(); panicErr != nil {
-								err = panicErr
-							}
-						}()
-
-						return bindReference(elem, refFields, mapper.modelStructs)
-
-					})
-				}(mainModel.modelSlice.Index(index), mainModel.refFields)
+				bind(group, mainModel.modelSlice.Index(index), mainModel.refFields, mapper.modelStructs)
 			}
 			if err := group.Wait(); err != nil {
 				return mapper, err

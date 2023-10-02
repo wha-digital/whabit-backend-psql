@@ -13,6 +13,13 @@ import (
 	"github.com/guregu/null/zero"
 )
 
+type Component struct {
+	TableName struct{}   `json:"-" db:"permission_component" pk:"Component"`
+	Id        *uuid.UUID `json:"id" db:"id" type:"uuid"`
+	Name      string     `json:"name" db:"name" type:"string"`
+	ApplyOn   string     `json:"apply_on" db:"apply_on" type:"string"`
+}
+
 type PermissionComponent struct {
 	TableName struct{}   `json:"-" db:"permission_component" pk:"Id"`
 	Id        *uuid.UUID `json:"id" db:"id" type:"uuid"`
@@ -58,7 +65,7 @@ type Role struct {
 
 func main() {
 	/* เป็นการจำลอง สถานการณืว่าเชื่อมต่อ database แล้วเท่านั้น */
-	conn := "postgres://amic64:inno1234@10.15.6.6:5432/authorization?sslmode=disable"
+	conn := "postgres://postgres:postgres@127.0.0.1:5432/authorization?sslmode=disable"
 	client, err := psql.NewPsqlConnection(conn)
 	if err != nil {
 		panic(err)
@@ -130,4 +137,5 @@ ORDER BY
 
 	bu, _ := json.Marshal(roles)
 	ioutil.WriteFile("test.json", bu, 0777)
+	fmt.Println(roles[0].PermissionItems[0])
 }
