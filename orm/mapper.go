@@ -20,20 +20,20 @@ type Mapper struct {
 	paginateTotal int
 }
 
-func newMapper(mainModel interface{}) (Mapper, error) {
+func newMapper(mainModel interface{}, options MapperOption) (Mapper, error) {
 	mapper := Mapper{
 		modelStructs: make([]modelStruct, 0),
 	}
-	ms, err := newModelStruct(mainModel)
+	ms, err := newModelStruct(mainModel, options)
 	if err != nil {
 		return mapper, err
 	}
-	if len(ms) > 0 {
+	if len(ms) > 0 && options.autobinding {
 		for index := range ms {
 			if ms[index].IsMainModel() {
 				continue
 			}
-			subModels, err := newModelStruct(ms[index].model)
+			subModels, err := newModelStruct(ms[index].model, options)
 			if err != nil {
 				return mapper, err
 			}
@@ -89,7 +89,7 @@ func orm(ctx context.Context, model interface{}, rows *sqlx.Rows, options Mapper
 	if err := validateModel(model); err != nil {
 		return Mapper{}, err
 	}
-	var mapper, err = newMapper(model)
+	var mapper, err = newMapper(model, options)
 	if err != nil {
 		return mapper, err
 	}
@@ -147,6 +147,9 @@ func orm(ctx context.Context, model interface{}, rows *sqlx.Rows, options Mapper
 				continue
 			}
 			/* root reference model */
+			if !options.autobinding {
+				continue
+			}
 			fillData(&mapper.modelStructs[index])
 			if len(mapper.modelStructs[index].subRefModel) > 0 {
 				for subModelIndex := range mapper.modelStructs[index].subRefModel {
@@ -163,7 +166,7 @@ func orm(ctx context.Context, model interface{}, rows *sqlx.Rows, options Mapper
 	}
 
 	/* orm relation with pkMainModel Id */
-	if len(mapper.modelStructs) > 1 {
+	if len(mapper.modelStructs) > 1 && options.autobinding {
 		mainModel := modelStructs(mapper.modelStructs).GetMainModel()
 		var bind = func(ctx context.Context, group *errgroup.Group, elem reflect.Value, refFields []string, allmodels []modelStruct) {
 			group.Go(func() error {

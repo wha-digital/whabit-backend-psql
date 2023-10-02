@@ -82,13 +82,16 @@ func TestMapper(t *testing.T) {
 		return orders
 	}
 
-	var runQuery = func(t *testing.T, client *psql.Client, sql string) []*Order {
+	var runQuery = func(t *testing.T, client *psql.Client, sql string, options ...orm.MapperOption) []*Order {
 		rows, err := client.GetClient().Queryx(sql)
 		if err != nil {
 			t.Error(err)
 		}
 		defer rows.Close()
-		mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption())
+		if options == nil {
+			options = append(options, orm.NewMapperOption())
+		}
+		mapper, err := orm.Orm(new(Order), rows, options[0])
 		if err != nil {
 			t.Error(err)
 		}
@@ -494,5 +497,86 @@ func TestMapper(t *testing.T) {
 			}
 		}
 	})
+	t.Run("success_with_option_disabled_binding", func(t *testing.T) {
+		orders := getData(t, "../testdata/orders.json")
+		db, dbmock, err := sqlmock.New()
+		if err != nil {
+			t.Fatalf("an error '%s' was not expected when opening a stub database connection", err)
+		}
 
+		sqlxDB := sqlx.NewDb(db, "sqlmock")
+		defer db.Close()
+
+		client := new(psql.Client)
+		client.SetDB(sqlxDB)
+
+		rows := sqlmock.NewRows([]string{
+			"orders.id", "orders.type", "orders.name", "orders.ppu", "orders.status", "orders.enable", "orders.order_date", "orders.created_at", "orders.chef_id",
+			"toppings.id", "toppings.type", "toppings.order_id",
+			"batters.id", "batters.type", "batters.order_id",
+			"chefs.id", "chefs.name", "chefs.order_id",
+		})
+
+		for _, order := range orders {
+			var chefId *uuid.UUID
+			var chefName *string
+			if order.Chef != nil {
+				chefId = order.Chef.ID
+				chefName = &order.Chef.Name
+			}
+			rows.AddRow(
+				order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, order.OrderDate.String(), order.CreatedAt.String(), chefId,
+				nil, nil, nil,
+				nil, nil, nil,
+				chefId, chefName, order.ID,
+			)
+			if len(order.Toppings) > 0 {
+				for _, topping := range order.Toppings {
+					rows.AddRow(
+						order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, order.OrderDate.String(), order.CreatedAt.String(), chefId,
+						topping.ID, topping.Type, order.ID,
+						nil, nil, nil,
+						chefId, chefName, order.ID,
+					)
+				}
+			}
+			if len(order.Batters) > 0 {
+				for _, item := range order.Batters {
+					rows.AddRow(
+						order.ID, order.Type, order.Name, order.Ppu, order.Status, order.Enable, order.OrderDate.String(), order.CreatedAt.String(), chefId,
+						nil, nil, nil,
+						item.ID, item.Type, order.ID,
+						chefId, chefName, order.ID,
+					)
+				}
+			}
+		}
+
+		sql := `SELECT (.+) orders`
+		dbmock.ExpectQuery(sql).WillReturnRows(rows)
+
+		epOrders := runQuery(t, client, sql, orm.NewMapperOption().SetDisableBinding())
+		assert.Equal(t, len(epOrders), len(orders))
+
+		for index := range epOrders {
+			assert.Equal(t, epOrders[index].ID.String(), orders[index].ID.String())
+			assert.Equal(t, epOrders[index].Name, orders[index].Name)
+			assert.Equal(t, epOrders[index].Ppu, orders[index].Ppu)
+			assert.Equal(t, epOrders[index].Status, orders[index].Status)
+			assert.Equal(t, epOrders[index].Type, orders[index].Type)
+			assert.Equal(t, epOrders[index].Enable, orders[index].Enable)
+			assert.Equal(t, epOrders[index].CreatedAt.String(), orders[index].CreatedAt.String())
+			assert.Equal(t, epOrders[index].OrderDate.String(), orders[index].OrderDate.String())
+
+			assert.NotNil(t, epOrders[index].ID)
+			assert.NotZero(t, epOrders[index].Name)
+			assert.NotZero(t, epOrders[index].Ppu)
+			assert.NotZero(t, epOrders[index].Status)
+			assert.NotZero(t, epOrders[index].Type)
+			assert.NotZero(t, epOrders[index].Enable)
+			assert.NotNil(t, epOrders[index].CreatedAt.String())
+			assert.NotNil(t, epOrders[index].OrderDate.String())
+			assert.Equal(t, len(epOrders[index].Toppings), 0)
+		}
+	})
 }

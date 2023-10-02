@@ -62,7 +62,7 @@ func newRefModelStruct(model interface{}, fieldName string, refFields []string) 
 	return ms
 }
 
-func newModelStruct(model interface{}) ([]modelStruct, error) {
+func newModelStruct(model interface{}, options MapperOption) ([]modelStruct, error) {
 	if err := validateModel(model); err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func newModelStruct(model interface{}) ([]modelStruct, error) {
 	ms = append(ms, mainModelStruct)
 
 	/* add fk model */
-	if len(fkFields) > 0 {
+	if len(fkFields) > 0 && options.autobinding {
 		for _, field := range fkFields {
 			val, err := getFieldValue(faithModel, field)
 			if err != nil {
