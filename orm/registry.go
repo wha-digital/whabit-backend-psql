@@ -411,6 +411,8 @@ func (elem zeroString) Bind(field *structs.Field, val interface{}) error {
 		case "string":
 			dt := zero.StringFrom(cast.ToString(val))
 			field.Set(dt)
+		case "[]uint8":
+			field.Set(zero.StringFrom(cast.ToString(val)))
 		}
 	}
 	return nil
