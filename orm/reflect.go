@@ -91,10 +91,19 @@ func getFieldValues(faith *structs.Struct, fields []string) ([]interface{}, erro
 	return vals, nil
 }
 
-func getFieldMetaData(faith *structs.Struct) (pkFields []string, fkFields []string) {
+func getFieldMetaData(faith *structs.Struct, option MapperOption) (pkFields []string, fkFields []string) {
 	pkValField := getTagValue(faith, TABLE_FIELD_NAME, TAG_PK)
 	pkFields = strings.Split(pkValField, fieldSeperate)
 	fkFields = make([]string, 0)
+
+	if len(option.pkFields) > 0 {
+		for _, pkField := range option.pkFields {
+			if pkField.faith.Name() == faith.Name() {
+				pkFields = pkField.fieldName
+				break
+			}
+		}
+	}
 
 	for _, field := range faith.Fields() {
 		if field.IsEmbedded() {

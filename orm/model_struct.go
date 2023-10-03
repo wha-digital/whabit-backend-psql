@@ -23,7 +23,7 @@ type modelStruct struct {
 
 type modelStructs []modelStruct
 
-func newMainModelStruct(model interface{}) modelStruct {
+func newMainModelStruct(model interface{}, option MapperOption) modelStruct {
 	var modelType = reflect.TypeOf(model)
 	var ptrs = getEmptySlice(modelType)
 	ms := modelStruct{
@@ -36,7 +36,7 @@ func newMainModelStruct(model interface{}) modelStruct {
 	}
 	if ms.IsMainModel() {
 		faith := structs.New(model)
-		pkFields, fkFields := getFieldMetaData(faith)
+		pkFields, fkFields := getFieldMetaData(faith, option)
 
 		ms.pkFields = pkFields
 		ms.refFields = fkFields
@@ -67,8 +67,8 @@ func newModelStruct(model interface{}, options MapperOption) ([]modelStruct, err
 		return nil, err
 	}
 	faithModel := structs.New(model)
-	_, fkFields := getFieldMetaData(faithModel)
-	mainModelStruct := newMainModelStruct(model)
+	_, fkFields := getFieldMetaData(faithModel, options)
+	mainModelStruct := newMainModelStruct(model, options)
 
 	var ms = make([]modelStruct, 0)
 	ms = append(ms, mainModelStruct)

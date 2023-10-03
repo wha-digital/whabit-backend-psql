@@ -132,7 +132,7 @@ func orm(ctx context.Context, model interface{}, rows *sqlx.Rows, options Mapper
 					}
 				}()
 
-				slice, err := fillValueList(ms, columns, values)
+				slice, err := fillValueList(ms, columns, values, options)
 				if err != nil {
 					return err
 				}
@@ -180,7 +180,7 @@ func orm(ctx context.Context, model interface{}, rows *sqlx.Rows, options Mapper
 			})
 		}
 		/* orm sub component */
-		if refIndexes := modelStructs(mapper.modelStructs).GetListReferenceModelIndex(); len(refIndexes) > 0 {
+		if refIndexes := modelStructs(mapper.modelStructs).GetListReferenceModelIndex(); len(refIndexes) > 0 && len(options.pkFields) > 0 {
 			var refGroup, ctx = errgroup.WithContext(ctx)
 			for _, refIndex := range refIndexes {
 				refModel := mapper.modelStructs[refIndex]
@@ -258,7 +258,7 @@ func GetSelector(models interface{}) string {
 	return strings.Join(selectors, ",")
 }
 
-func fillValueList(ms *modelStruct, columns []*sql.ColumnType, values []interface{}) (reflect.Value, error) {
+func fillValueList(ms *modelStruct, columns []*sql.ColumnType, values []interface{}, options MapperOption) (reflect.Value, error) {
 	slice := ms.modelSlice
 	model := ms.model
 	ptr := copy(reflect.ValueOf(model)).Interface()
@@ -266,7 +266,7 @@ func fillValueList(ms *modelStruct, columns []*sql.ColumnType, values []interfac
 		return slice, err
 	}
 	reflectValPtr := reflect.ValueOf(ptr)
-	exists, err := isDuplicateByPK(ms, slice, reflectValPtr)
+	exists, err := isDuplicateByPK(ms, slice, reflectValPtr, options)
 	if err != nil {
 		return slice, err
 	}
@@ -276,7 +276,7 @@ func fillValueList(ms *modelStruct, columns []*sql.ColumnType, values []interfac
 	return slice, nil
 }
 
-func isDuplicateByPK(ms *modelStruct, slice reflect.Value, ptr reflect.Value) (bool, error) {
+func isDuplicateByPK(ms *modelStruct, slice reflect.Value, ptr reflect.Value, options MapperOption) (bool, error) {
 	pkM := ms.pkM
 	faith := structs.New(ptr.Interface())
 	var storePK = func(elemFaith *structs.Struct, fields []string) (bool, error) {
@@ -300,11 +300,11 @@ func isDuplicateByPK(ms *modelStruct, slice reflect.Value, ptr reflect.Value) (b
 	switch ms.IsMainModel() {
 	case true:
 		/* for main model */
-		allFields, _ = getFieldMetaData(faith)
+		allFields, _ = getFieldMetaData(faith, options)
 		elemFaith = structs.New(ptr.Interface())
 	default:
 		/* for reference model */
-		allFields, _ = getFieldMetaData(faith)
+		allFields, _ = getFieldMetaData(faith, options)
 		elemFaith = structs.New(ptr.Interface())
 		if len(ms.refFields) > 0 {
 			allFields = append(allFields, ms.refFields...)
