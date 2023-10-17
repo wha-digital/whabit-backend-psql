@@ -437,8 +437,20 @@ func addIteration(mapper *Mapper, options MapperOption, columns []*sql.ColumnTyp
 					key := strings.Join(valKey, fieldJoinKeyMap)
 					var data = hashmap.New()
 					for _, column := range columnM.Keys() {
-						colIndex, _ := columnM.Get(column)
-						data.Put(column, values[cast.ToInt(colIndex)])
+						switch len(options.mapStoreColumn) {
+						case 0:
+							colIndex, _ := columnM.Get(column)
+							data.Put(column, values[cast.ToInt(colIndex)])
+						default:
+							if len(options.mapStoreColumn) > 0 {
+								for _, storeColumn := range options.mapStoreColumn {
+									if _, ok := columnM.Get(storeColumn); ok {
+										colIndex, _ := columnM.Get(column)
+										data.Put(column, values[cast.ToInt(colIndex)])
+									}
+								}
+							}
+						}
 					}
 					mapper.hashMapValues.Put(key, data)
 				}

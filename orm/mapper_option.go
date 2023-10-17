@@ -1,6 +1,10 @@
 package orm
 
-import "github.com/fatih/structs"
+import (
+	"fmt"
+
+	"github.com/fatih/structs"
+)
 
 type IterationTypes string
 
@@ -14,7 +18,8 @@ type MapperOption struct {
 	pkFields          []MapperOptionPkField
 	copyIntoIteration bool
 	iterTypes         IterationTypes
-	pkIterMapKeys     []string
+	pkIterMapKeys     []string // pk for map column with rows.Next()
+	mapStoreColumn    []string // choosestoreColumns
 }
 
 type MapperOptionPkField struct {
@@ -25,9 +30,10 @@ type MapperOptionPkField struct {
 
 func NewMapperOption() MapperOption {
 	return MapperOption{
-		autobinding:   true,
-		pkFields:      make([]MapperOptionPkField, 0),
-		pkIterMapKeys: make([]string, 0),
+		autobinding:    true,
+		pkFields:       make([]MapperOptionPkField, 0),
+		pkIterMapKeys:  make([]string, 0),
+		mapStoreColumn: make([]string, 0),
 	}
 }
 
@@ -56,10 +62,42 @@ func (m MapperOption) SetIterationList() MapperOption {
 	return m
 }
 
-// Copy rows.Next() with PK Field -> Map[pkVal]rowValues...
-func (m MapperOption) SetIterationHashMap(rowColumnsName []string) MapperOption {
+// pkColumnName is column from query to get pk if data is null will be skip that rows |
+// storeOnlyColumn is optional choose store column
+// example []string{"orders.id"}, nil
+func (m MapperOption) SetIterationHashMapWithColumns(pkColumnName []string, storeColumns []string) MapperOption {
 	m.copyIntoIteration = true
 	m.iterTypes = ITERATION_TYPE_HASH_MAP
-	m.pkIterMapKeys = rowColumnsName
+	m.pkIterMapKeys = pkColumnName
+	if len(storeColumns) > 0 {
+		m.mapStoreColumn = storeColumns
+	}
+	return m
+}
+
+/*
+model is column from query to get pk if data is null will be skip that rows |
+storeOnlyColumn is optional choose store column
+example new(Order), nil
+*/
+func (m MapperOption) SetIterationHashMapWithModel(model interface{}, storeColumns []string) MapperOption {
+	faith := structs.New(model)
+	tablename := getTableName(faith)
+	pkFields, _ := getFieldMetaData(faith, m)
+	pkColumnNames := []string{}
+	for index := range pkFields {
+		faith.Field(pkFields[index])
+		tagVal := getTagValue(faith, pkFields[index], TAGNAME)
+		if tagVal != "" && tagVal != "-" {
+			pkColumnNames = append(pkColumnNames, fmt.Sprintf("%s.%s", tablename, tagVal))
+		}
+	}
+
+	m.copyIntoIteration = true
+	m.iterTypes = ITERATION_TYPE_HASH_MAP
+	m.pkIterMapKeys = pkColumnNames
+	if len(storeColumns) > 0 {
+		m.mapStoreColumn = storeColumns
+	}
 	return m
 }

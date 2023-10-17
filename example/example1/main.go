@@ -198,7 +198,8 @@ func main() {
 	defer rows.Close()
 
 	/* เรียก ฟังก์ชันเดียว ข้างใน left join ให้แล้ว */
-	mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption().SetIterationHashMap([]string{"orders.id"}))
+	mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption().SetIterationHashMapWithColumns([]string{"orders.id"}, []string{"total"}))
+	// mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption().SetIterationHashMapWithModel(new(Order), []string{"total"}))
 	if err != nil {
 		panic(err)
 	}
@@ -209,6 +210,7 @@ func main() {
 		data := rawData.(*hashmap.Map)
 		total, _ := data.Get("total")
 		orders[index].Total = cast.ToInt(total)
+		fmt.Println(orders[index].Total)
 	}
 	fmt.Println(orders)
 
