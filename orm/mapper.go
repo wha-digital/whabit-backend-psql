@@ -76,10 +76,12 @@ func (m Mapper) GetColumns() []*sql.ColumnType {
 	return m.columns
 }
 
+// iter -> []interface{}
 func (m Mapper) GetIterationList() []*arraylist.List {
 	return m.arrayListValues
 }
 
+// get(id) -> *hashmap.Map
 func (m Mapper) GetIterationHashMap() *hashmap.Map {
 	return m.hashMapValues
 }
