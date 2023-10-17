@@ -1,0 +1,46 @@
+config:
+  target: "http://127.0.0.1:2000"
+  http:
+    timeout: 10
+  phases:
+    # - duration: 60
+    #   arrivalRate: 5
+    #   rampTo: 10
+    #   name: Warm Up - this phase will run for 60 seconds. Artillery will start by creating 5 new virtual users per second, and gradually ramp up to 10 new virtual users per second by the end of the phase
+
+    # - duration: 60
+    #   arrivalRate: 10
+    #   rampTo: 20
+    #   name: Ramp up to peak load - this phase will also last for 60 seconds. Artillery will continue ramping up load from 10 to 50 virtual users per second.
+    
+    - duration: 20
+      arrivalRate: 30
+      # rampTo: 50
+      name: peak 500 req - this phase will also last for 60 seconds. Artillery will continue ramping up load from 10 to 50 virtual users per second.
+      
+    
+    # - duration: 300
+    #   arrivalRate: 50
+    #   name: Sustained peak load - this phase will run for 300 seconds. Artillery will create 50 new virtual users every second during this phase.
+    
+    # - duration: 10
+    #   arrivalRate: 1
+    #   rampTo: 2
+    #   name: Warm Up - this phase will run for 60 seconds. Artillery will start by creating 5 new virtual users per second, and gradually ramp up to 10 new virtual users per second by the end of the phase
+
+    # - duration: 10
+    #   arrivalRate: 1
+    #   rampTo: 2
+    #   name: Ramp up to peak load - this phase will also last for 60 seconds. Artillery will continue ramping up load from 10 to 50 virtual users per second.
+      
+    # - duration: 10
+    #   arrivalRate: 1
+    #   name: Sustained peak load - this phase will run for 300 seconds. Artillery will create 50 new virtual users every second during this phase.
+
+scenarios:
+  - name: Load Test orm
+    flow:
+      - loop:
+        - get:
+            url: "/roles"
+        count: 1
