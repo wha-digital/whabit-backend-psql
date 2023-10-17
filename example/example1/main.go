@@ -9,7 +9,9 @@ import (
 	"git.innovasive.co.th/backend/psql"
 	"git.innovasive.co.th/backend/psql/orm"
 	"github.com/BlackMocca/sqlx"
+	"github.com/emirpasic/gods/maps/hashmap"
 	"github.com/gofrs/uuid"
+	"github.com/spf13/cast"
 	"gopkg.in/DATA-DOG/go-sqlmock.v2"
 )
 
@@ -28,6 +30,7 @@ type Order struct {
 	Chef     *Chef      `json:"chef" db:"-" fk:"fk_field1:ChefID,fk_field2:ID"`
 	Toppings []*Topping `json:"toppings" db:"-" fk:"fk_field1:ID,fk_field2:OrderId"`
 	Batters  []*Batter  `json:"batters" db:"-" fk:"fk_field1:ID,fk_field2:OrderId"`
+	Total    int        `json:"total" db:"-"`
 }
 
 type Batter struct {
@@ -86,7 +89,6 @@ func getPsqlClient() (*psql.Client, sqlmock.Sqlmock) {
 	}
 
 	sqlxDB := sqlx.NewDb(db, "sqlmock")
-	defer db.Close()
 
 	client := new(psql.Client)
 	client.SetDB(sqlxDB)
@@ -99,6 +101,7 @@ func setMockingRows(orders []*Order, dbmock sqlmock.Sqlmock) {
 		"toppings.id", "toppings.type", "toppings.order_id",
 		"batters.id", "batters.type", "batters.order_id",
 		"chefs.id", "chefs.name", "chefs.order_id",
+		"total",
 	})
 
 	for _, order := range orders {
@@ -113,6 +116,7 @@ func setMockingRows(orders []*Order, dbmock sqlmock.Sqlmock) {
 			nil, nil, nil,
 			nil, nil, nil,
 			chefId, chefName, order.ID,
+			order.Total,
 		)
 		if len(order.Toppings) > 0 {
 			for _, topping := range order.Toppings {
@@ -121,6 +125,7 @@ func setMockingRows(orders []*Order, dbmock sqlmock.Sqlmock) {
 					topping.ID, topping.Type, order.ID,
 					nil, nil, nil,
 					chefId, chefName, order.ID,
+					order.Total,
 				)
 			}
 		}
@@ -131,6 +136,7 @@ func setMockingRows(orders []*Order, dbmock sqlmock.Sqlmock) {
 					nil, nil, nil,
 					item.ID, item.Type, order.ID,
 					chefId, chefName, order.ID,
+					order.Total,
 				)
 			}
 		}
@@ -140,13 +146,14 @@ func setMockingRows(orders []*Order, dbmock sqlmock.Sqlmock) {
 }
 
 func getMockData() []*Order {
-	return getData("../testdata/orders.json")
+	return getData("../../testdata/orders.json")
 }
 
 func main() {
 	mockOrders := getMockData()
 	/* เป็นการจำลอง สถานการณืว่าเชื่อมต่อ database แล้วเท่านั้น */
 	client, dbmock := getPsqlClient()
+	defer client.GetClient().Close()
 	setMockingRows(mockOrders, dbmock)
 
 	/* query ตาม ปกติ */
@@ -191,11 +198,18 @@ func main() {
 	defer rows.Close()
 
 	/* เรียก ฟังก์ชันเดียว ข้างใน left join ให้แล้ว */
-	mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption())
+	mapper, err := orm.Orm(new(Order), rows, orm.NewMapperOption().SetIterationHashMap([]string{"orders.id"}))
 	if err != nil {
 		panic(err)
 	}
-
+	m := mapper.GetIterationHashMap()
 	orders := mapper.GetData().([]*Order)
+	for index, _ := range orders {
+		rawData, _ := m.Get(orders[index].ID.String())
+		data := rawData.(*hashmap.Map)
+		total, _ := data.Get("total")
+		orders[index].Total = cast.ToInt(total)
+	}
 	fmt.Println(orders)
+
 }
