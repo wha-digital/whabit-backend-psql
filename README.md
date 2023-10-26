@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"io/ioutil"
 
-	helperModel "git.innovasive.co.th/backend/models"
-	"git.innovasive.co.th/backend/psql"
-	"git.innovasive.co.th/backend/psql/orm"
+	helperModel "gitlab.whabitofficial.com/backend/models"
+	"gitlab.whabitofficial.com/backend/psql"
+	"gitlab.whabitofficial.com/backend/psql/orm"
 	"github.com/BlackMocca/sqlx"
 	"github.com/gofrs/uuid"
 	"gopkg.in/DATA-DOG/go-sqlmock.v2"

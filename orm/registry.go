@@ -4,12 +4,12 @@ import (
 	"reflect"
 	"time"
 
-	"git.innovasive.co.th/backend/models"
-	helperModel "git.innovasive.co.th/backend/models"
 	"github.com/fatih/structs"
 	"github.com/gofrs/uuid"
 	"github.com/guregu/null/zero"
 	"github.com/spf13/cast"
+	"gitlab.whabitofficial.com/backend/models"
+	helperModel "gitlab.whabitofficial.com/backend/models"
 )
 
 type Registry interface {

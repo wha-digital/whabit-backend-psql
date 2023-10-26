@@ -6,11 +6,11 @@ import (
 	"io/ioutil"
 	"time"
 
-	helperModel "git.innovasive.co.th/backend/models"
-	"git.innovasive.co.th/backend/psql"
-	"git.innovasive.co.th/backend/psql/orm"
 	"github.com/gofrs/uuid"
 	"github.com/guregu/null/zero"
+	helperModel "gitlab.whabitofficial.com/backend/models"
+	"gitlab.whabitofficial.com/backend/psql"
+	"gitlab.whabitofficial.com/backend/psql/orm"
 )
 
 type Component struct {
