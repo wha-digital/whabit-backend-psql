@@ -27,6 +27,9 @@ func NewPsqlConnection(connectionStr string) (*Client, error) {
 		return nil, err
 	}
 
+	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(5)
+
 	return &Client{
 		db:            db,
 		connectionURI: connectionStr,
