@@ -1,20 +1,20 @@
-module gitlab.whabitofficial.com/backend/psql
+module github.com/wha-digital/whabit-backend-psql
 
-go 1.17
+go 1.24.5
 
 require (
 	github.com/BlackMocca/sqlx v1.0.0
 	github.com/emirpasic/gods v1.18.1
 	github.com/fatih/structs v1.1.0
-	github.com/gofrs/uuid v4.4.0+incompatible
-	github.com/guregu/null v4.0.0+incompatible
-	github.com/lib/pq v1.10.7
+	github.com/gofrs/uuid/v5 v5.4.0
+	github.com/guregu/null/v6 v6.0.0
+	github.com/lib/pq v1.10.9
 	github.com/opentracing/opentracing-go v1.2.0
 	github.com/qustavo/sqlhooks/v2 v2.1.0
-	github.com/spf13/cast v1.4.1
-	github.com/stretchr/testify v1.8.4
-	gitlab.whabitofficial.com/backend/models v1.2.0
-	golang.org/x/sync v0.3.0
+	github.com/spf13/cast v1.10.0
+	github.com/stretchr/testify v1.11.1
+	github.com/wha-digital/whabit-backend-models v1.3.0
+	golang.org/x/sync v0.19.0
 	gopkg.in/DATA-DOG/go-sqlmock.v2 v2.0.0-20180914054222-c19298f520d0
 )
 

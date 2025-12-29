@@ -6,10 +6,10 @@ import (
 	"io/ioutil"
 
 	"github.com/BlackMocca/sqlx"
-	"github.com/gofrs/uuid"
-	helperModel "gitlab.whabitofficial.com/backend/models"
-	"gitlab.whabitofficial.com/backend/psql"
-	"gitlab.whabitofficial.com/backend/psql/orm"
+	"github.com/gofrs/uuid/v5"
+	helperModel "github.com/wha-digital/whabit-backend-models"
+	"github.com/wha-digital/whabit-backend-psql"
+	"github.com/wha-digital/whabit-backend-psql/orm"
 	"gopkg.in/DATA-DOG/go-sqlmock.v2"
 )
 
