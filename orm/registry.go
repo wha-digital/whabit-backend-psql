@@ -5,11 +5,11 @@ import (
 	"time"
 
 	"github.com/fatih/structs"
-	"github.com/gofrs/uuid"
-	"github.com/guregu/null/zero"
+	"github.com/gofrs/uuid/v5"
+	"github.com/guregu/null/v6/zero"
 	"github.com/spf13/cast"
-	"gitlab.whabitofficial.com/backend/models"
-	helperModel "gitlab.whabitofficial.com/backend/models"
+	"github.com/wha-digital/whabit-backend-models"
+	helperModel "github.com/wha-digital/whabit-backend-models"
 )
 
 type Registry interface {

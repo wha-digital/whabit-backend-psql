@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/BlackMocca/sqlx"
-	"github.com/gofrs/uuid"
+	"github.com/gofrs/uuid/v5"
 	"github.com/stretchr/testify/assert"
-	helperModel "gitlab.whabitofficial.com/backend/models"
-	"gitlab.whabitofficial.com/backend/psql"
-	"gitlab.whabitofficial.com/backend/psql/orm"
+	helperModel "github.com/wha-digital/whabit-backend-models"
+	psql "github.com/wha-digital/whabit-backend-psql"
+	"github.com/wha-digital/whabit-backend-psql/orm"
 	"gopkg.in/DATA-DOG/go-sqlmock.v2"
 )
 

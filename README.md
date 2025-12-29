@@ -11,11 +11,11 @@ import (
 	"fmt"
 	"io/ioutil"
 
-	helperModel "gitlab.whabitofficial.com/backend/models"
-	"gitlab.whabitofficial.com/backend/psql"
-	"gitlab.whabitofficial.com/backend/psql/orm"
+	helperModel "github.com/wha-digital/whabit-backend-models"
+	"github.com/wha-digital/whabit-backend-psql"
+	"github.com/wha-digital/whabit-backend-psql/orm"
 	"github.com/BlackMocca/sqlx"
-	"github.com/gofrs/uuid"
+	"github.com/gofrs/uuid/v5"
 	"gopkg.in/DATA-DOG/go-sqlmock.v2"
 )
 
